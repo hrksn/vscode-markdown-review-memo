@@ -1,10 +1,14 @@
 {
-  "name": "vscode-markdown-memo",
+  "name": "vscode-markdown-review-memo",
   "displayName": "Markdown Memo Preview",
   "description": "Markdown を読みやすく表示し、行ごとにメモを残せるプレビュー",
   "version": "0.10.3",
   "publisher": "hirokisano",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hrksn/vscode-markdown-review-memo.git"
+  },
   "private": true,
   "engines": {
     "vscode": "^1.85.0"
@@ -175,7 +179,7 @@
     "build": "node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc --noEmit",
-    "package": "npm run typecheck && node esbuild.mjs --production && vsce package --no-dependencies -o vscode-markdown-memo.vsix"
+    "package": "npm run typecheck && node esbuild.mjs --production && vsce package --no-dependencies -o vscode-markdown-review-memo.vsix"
   },
   "dependencies": {
     "highlight.js": "^11.11.1",

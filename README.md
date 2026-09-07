@@ -262,7 +262,7 @@ npm install
 npm run build      # dist/ と media/ を生成
 npm run watch      # 変更を監視
 npm run typecheck  # 型チェックのみ
-npm run package    # vscode-markdown-memo.vsix を作成
+npm run package    # vscode-markdown-review-memo.vsix を作成
 ```
 
 VS Code でこのフォルダを開き、`F5`（デバッグ実行）で拡張開発ホストが起動します。
