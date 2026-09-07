@@ -1,0 +1,117 @@
+import * as vscode from 'vscode';
+import { PreviewPanel } from './previewPanel';
+import { MemoStore } from './memoStore';
+import { allDefinedThemes, listThemes } from './themeCatalog';
+
+function activeMarkdownDocument(): vscode.TextDocument | undefined {
+  const editor = vscode.window.activeTextEditor;
+  if (editor && editor.document.languageId === 'markdown') {
+    return editor.document;
+  }
+  return vscode.window.visibleTextEditors.find(
+    (candidate) => candidate.document.languageId === 'markdown'
+  )?.document;
+}
+
+function openPreview(
+  context: vscode.ExtensionContext,
+  store: MemoStore,
+  viewColumn: vscode.ViewColumn
+): void {
+  const document = activeMarkdownDocument();
+  if (!document) {
+    vscode.window.showInformationMessage('Markdown ファイルを開いた状態で実行してください。');
+    return;
+  }
+  PreviewPanel.show(context.extensionUri, store, document, viewColumn);
+}
+
+export function activate(context: vscode.ExtensionContext): void {
+  const store = new MemoStore();
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('markdownMemo.openPreview', () => {
+      openPreview(context, store, vscode.ViewColumn.Active);
+    }),
+    vscode.commands.registerCommand('markdownMemo.openPreviewToSide', () => {
+      openPreview(context, store, vscode.ViewColumn.Beside);
+    }),
+    vscode.commands.registerCommand('markdownMemo.selectTheme', async () => {
+      const config = vscode.workspace.getConfiguration('markdownMemo.preview');
+      const current = (config.get('theme', '') ?? '').trim();
+
+      const items: Array<vscode.QuickPickItem & { value: string }> = [
+        {
+          label: 'エディタのテーマに追従',
+          description: current === '' ? '（現在の設定）' : undefined,
+          detail: 'VS Code のカラーテーマをそのまま使います',
+          value: '',
+        },
+        {
+          label: 'この拡張の配色',
+          kind: vscode.QuickPickItemKind.Separator,
+          value: '',
+        },
+        ...Object.entries(allDefinedThemes()).map(([key, theme]) => ({
+          label: theme.label,
+          description: current === key ? '（現在の設定）' : undefined,
+          detail: `設定名: ${key}`,
+          value: key,
+        })),
+        {
+          label: 'インストール済みのテーマ',
+          kind: vscode.QuickPickItemKind.Separator,
+          value: '',
+        },
+        ...listThemes().map((theme) => ({
+          label: theme.label,
+          description: current === theme.label || current === theme.id ? '（現在の設定）' : undefined,
+          detail: theme.extensionName,
+          value: theme.label,
+        })),
+      ];
+
+      const picked = await vscode.window.showQuickPick(items, {
+        title: 'プレビューの配色',
+        placeHolder: 'プレビューだけに使うカラーテーマを選びます',
+        matchOnDetail: true,
+      });
+      if (!picked) {
+        return;
+      }
+      await config.update('theme', picked.value, vscode.ConfigurationTarget.Global);
+    }),
+
+    vscode.commands.registerCommand('markdownMemo.toggleToc', () => {
+      const preview = PreviewPanel.active() ?? PreviewPanel.any();
+      if (!preview) {
+        vscode.window.showInformationMessage('プレビューが開かれていません。');
+        return;
+      }
+      preview.toggleToc();
+    })
+  );
+
+  // VS Code 再起動時に、開いていたプレビューを元のドキュメントで復元する
+  context.subscriptions.push(
+    vscode.window.registerWebviewPanelSerializer(PreviewPanel.viewType, {
+      async deserializeWebviewPanel(panel: vscode.WebviewPanel, state: unknown) {
+        const uri = (state as { uri?: string } | undefined)?.uri;
+        if (!uri) {
+          panel.dispose();
+          return;
+        }
+        try {
+          const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(uri));
+          PreviewPanel.revive(panel, context.extensionUri, store, document);
+        } catch {
+          panel.dispose();
+        }
+      },
+    })
+  );
+}
+
+export function deactivate(): void {
+  // 後始末は各 PreviewPanel の dispose に任せる
+}

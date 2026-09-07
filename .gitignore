@@ -1,0 +1,11 @@
+node_modules/
+dist/
+out/
+media/webview.js
+media/webview.js.map
+media/preview.css
+media/highlight-light.css
+media/highlight-dark.css
+*.vsix
+.DS_Store
+.markdown-memo/

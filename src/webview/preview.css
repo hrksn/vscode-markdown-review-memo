@@ -1,0 +1,751 @@
+/* Markdown Memo Preview — 読みやすさを優先したプレビュー用スタイル */
+
+:root {
+  --preview-font-family: sans-serif;
+  --preview-font-size: 15px;
+  --preview-line-height: 1.9;
+  --preview-max-width: 900px;
+
+  /* 配色トークン。既定では VS Code の現在のテーマに追従する。
+     プレビュー用に別のテーマを選んだときは、その値を JS が上書きする。 */
+  --bg: var(--vscode-editor-background, #ffffff);
+  --fg: var(--vscode-editor-foreground, #1f2328);
+  --link: var(--vscode-textLink-foreground, #005fb8);
+  --link-active: var(--vscode-textLink-activeForeground, var(--link));
+  --border-soft: var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+  --code-bg: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.12));
+  --muted: var(--vscode-descriptionForeground, rgba(128, 128, 128, 0.9));
+  --hover-bg: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.15));
+  --row-alt-bg: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.07));
+  --widget-bg: var(--vscode-editorWidget-background, var(--bg));
+  --input-bg: var(--vscode-input-background, var(--bg));
+  --input-fg: var(--vscode-input-foreground, var(--fg));
+  --input-border: var(--vscode-input-border, var(--border-soft));
+  --button-bg: var(--vscode-button-background, #005fb8);
+  --button-fg: var(--vscode-button-foreground, #ffffff);
+  --button-secondary-bg: var(--vscode-button-secondaryBackground, rgba(128, 128, 128, 0.2));
+  --button-secondary-fg: var(--vscode-button-secondaryForeground, inherit);
+  --scrollbar: var(--vscode-scrollbarSlider-background, rgba(128, 128, 128, 0.4));
+  --scrollbar-hover: var(--vscode-scrollbarSlider-hoverBackground, rgba(128, 128, 128, 0.6));
+  --code-font: var(--vscode-editor-font-family, "SFMono-Regular", Consolas, monospace);
+
+  /* 見出し・インラインコード・表ヘッダーで共有するアクセント。
+     VS Code のテーマに追従するときはリンク色とコード背景で代用する。 */
+  --accent: var(--link);
+  --accent-soft: var(--code-bg);
+  --accent-strong: var(--link);
+  --accent-border: var(--border-soft);
+
+  /* コールアウトとメモの色。背景の明暗に応じて JS が入れ替える（既定は明るい背景向け）。
+     いずれも本文で 4.5:1、枠線で 3:1 以上のコントラストを確保した値。 */
+  --alert-note: #0550ae;
+  --alert-tip: #116329;
+  --alert-important: #6639ba;
+  --alert-warning: #7a4e00;
+  --alert-caution: #a40e26;
+  --memo-accent: #8a6100;
+  --memo-highlight: rgba(154, 103, 0, 0.1);
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.layout {
+  display: flex;
+  height: 100%;
+}
+
+/* ---------- 目次 ---------- */
+
+.toc {
+  flex: 0 0 260px;
+  overflow-y: auto;
+  padding: 16px 8px 48px 16px;
+  border-right: 1px solid var(--border-soft);
+  font-size: 12.5px;
+  line-height: 1.6;
+  box-sizing: border-box;
+}
+
+/* 畳んだときは開くためのボタンだけ残す */
+.toc.collapsed {
+  flex-basis: 34px;
+  padding-left: 5px;
+  padding-right: 5px;
+  overflow: hidden;
+}
+
+.toc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.toc.collapsed .toc-title {
+  display: none;
+}
+
+.toc-title {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.toc-toggle {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.toc-toggle:hover {
+  border-color: var(--border-soft);
+  background: var(--hover-bg);
+  color: var(--fg);
+}
+
+body.toc-hidden .toc {
+  display: none;
+}
+
+.toc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.toc a {
+  display: block;
+  padding: 3px 8px;
+  border-left: 2px solid transparent;
+  border-radius: 0 3px 3px 0;
+  color: var(--muted);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toc a:hover {
+  background: var(--hover-bg);
+  color: var(--fg);
+}
+
+.toc a.active {
+  border-left-color: var(--link-active);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.toc-level-0 > a { padding-left: 8px; font-weight: 600; }
+.toc-level-1 > a { padding-left: 20px; }
+.toc-level-2 > a { padding-left: 32px; }
+.toc-level-3 > a { padding-left: 44px; }
+.toc-level-4 > a,
+.toc-level-5 > a { padding-left: 56px; }
+
+/* ---------- 本文 ---------- */
+
+.main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.content {
+  position: relative;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 32px 32px 30vh;
+  outline: none;
+  font-family: var(--preview-font-family);
+  font-size: var(--preview-font-size);
+  line-height: var(--preview-line-height);
+  scroll-behavior: auto;
+}
+
+/* 本文は桁数を抑えて中央に置く。要素ごとに中央寄せすると表のように
+   幅が内容依存の要素だけ浮いてしまうため、ラッパーごと寄せる。 */
+.doc {
+  max-width: var(--preview-max-width);
+  margin: 0 auto;
+}
+
+.doc p,
+.doc ul,
+.doc ol,
+.doc blockquote,
+.doc table,
+.doc pre {
+  margin-top: 0;
+  margin-bottom: 1.1em;
+}
+
+/* ---------- 見出し ---------- */
+
+.content h1,
+.content h2,
+.content h3,
+.content h4,
+.content h5,
+.content h6 {
+  margin: 2em 0 0.7em;
+  line-height: 1.4;
+  font-weight: 650;
+  scroll-margin-top: 12px;
+}
+
+.content > h1:first-child,
+.content > h2:first-child {
+  margin-top: 0.2em;
+}
+
+.content h1 {
+  font-size: 1.9em;
+  padding-bottom: 0.3em;
+  border-bottom: 2px solid var(--border-soft);
+}
+
+.content h2 {
+  padding-bottom: 0.25em;
+  padding-left: 0.5em;
+  border-bottom: 1px solid var(--border-soft);
+  border-left: 5px solid var(--accent);
+  color: var(--accent-strong);
+  font-size: 1.5em;
+}
+
+.content h3 { font-size: 1.25em; }
+.content h4 { font-size: 1.1em; }
+.content h5 { font-size: 1em; }
+.content h6 { font-size: 0.92em; color: var(--muted); }
+
+/* ---------- テキスト要素 ---------- */
+
+.content a {
+  color: var(--link);
+  text-decoration: none;
+}
+
+.content a:hover {
+  text-decoration: underline;
+}
+
+.content strong {
+  font-weight: 700;
+}
+
+.content hr {
+  height: 1px;
+  margin: 2.2em 0;
+  border: 0;
+  background: var(--border-soft);
+}
+
+.content ul,
+.content ol {
+  padding-left: 1.6em;
+}
+
+.content li {
+  margin: 0.3em 0;
+}
+
+.content li > ul,
+.content li > ol {
+  margin: 0.3em 0;
+}
+
+.content blockquote {
+  /* ブラウザ既定の左マージン (40px) を打ち消し、本文と左端を揃える */
+  margin-left: 0;
+  margin-right: 0;
+  padding: 0.2em 1.1em;
+  border-left: 4px solid var(--border-soft);
+  color: var(--muted);
+}
+
+.content blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* ---------- コード ---------- */
+
+.content code {
+  font-family: var(--code-font);
+  font-size: 0.88em;
+}
+
+.content :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border: 1px solid var(--accent-border);
+  border-radius: 4px;
+  background: var(--accent-soft);
+  /* WebView には VS Code 側のスタイルも入るため、色は明示して上書きする */
+  color: var(--accent-strong);
+  white-space: break-spaces;
+  /* 折り返しは識別子の区切り位置（レンダラが入れる <wbr>）に任せる */
+  overflow-wrap: break-word;
+}
+
+.content pre.code-block {
+  position: relative;
+  padding: 14px 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--code-bg);
+  overflow-x: auto;
+  line-height: 1.6;
+}
+
+.content pre.code-block > code {
+  display: block;
+  padding: 0;
+  background: none;
+  white-space: pre;
+}
+
+.content pre.code-block[data-lang]::before {
+  content: attr(data-lang);
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 2px 8px;
+  border-radius: 0 7px 0 6px;
+  background: var(--border-soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-family: var(--code-font);
+  letter-spacing: 0.02em;
+}
+
+/* ホバー中は同じ位置に出るコピーボタンへ譲る */
+.content pre.code-block[data-lang]:hover::before {
+  visibility: hidden;
+}
+
+.copy-button {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: 4px;
+  background: var(--button-secondary-bg);
+  color: var(--button-secondary-fg);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.content pre.code-block:hover .copy-button,
+.copy-button:focus {
+  opacity: 1;
+}
+
+/* ---------- 表 ---------- */
+
+/* 横に長い表は、この入れ物ごと横スクロールさせる（本文の幅は崩さない）。
+   外枠と角丸もここが持ち、セル側は横罫だけにする。 */
+.table-scroll {
+  /* 枠を表の幅に合わせる。幅を伸ばすと、小さい表で枠だけが右に伸びてしまう。 */
+  width: max-content;
+  max-width: 100%;
+  margin-bottom: 1.1em;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+.content table {
+  /* width:max-content だと列幅が内容の最小幅で決まり、
+     長い識別子を含む列に押されて他の列が 1 文字ずつ折り返す。
+     幅を本文に合わせ、列は内容の比率で配分させる。 */
+  display: table;
+  width: auto;
+  margin: 0;
+  border-collapse: collapse;
+  font-size: 0.94em;
+}
+
+.content th,
+.content td {
+  /* 内容の比率だけで配分すると、短い列が識別子の途中改行を起こすほど狭くなる。
+     下限を設けて、よくある長さのコードは 1 行に収まるようにする。 */
+  min-width: 9em;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border-soft);
+  text-align: left;
+  vertical-align: top;
+}
+
+.content tbody tr:last-child > th,
+.content tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+.content th {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 700;
+}
+
+.content tbody tr:nth-child(even) {
+  background: var(--row-alt-bg);
+}
+
+/* ---------- 画像 ---------- */
+
+.content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+/* ---------- タスクリスト ---------- */
+
+.content ul.task-list {
+  list-style: none;
+  padding-left: 0.6em;
+}
+
+.content li.task-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+}
+
+.content li.task-item-done {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--border-soft);
+}
+
+.content .task-checkbox {
+  margin: 0;
+  accent-color: var(--link);
+}
+
+/* ---------- コールアウト（> [!NOTE] など） ---------- */
+
+.content blockquote.alert {
+  padding: 0.9em 1.1em;
+  border-left-width: 4px;
+  border-radius: 0 6px 6px 0;
+  background: var(--code-bg);
+  color: var(--fg);
+}
+
+.content .alert-title {
+  margin: 0 0 0.4em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.content .alert-icon {
+  margin-right: 0.45em;
+}
+
+.content .alert-note { border-left-color: var(--alert-note); }
+.content .alert-note .alert-title { color: var(--alert-note); }
+.content .alert-tip { border-left-color: var(--alert-tip); }
+.content .alert-tip .alert-title { color: var(--alert-tip); }
+.content .alert-important { border-left-color: var(--alert-important); }
+.content .alert-important .alert-title { color: var(--alert-important); }
+.content .alert-warning { border-left-color: var(--alert-warning); }
+.content .alert-warning .alert-title { color: var(--alert-warning); }
+.content .alert-caution { border-left-color: var(--alert-caution); }
+.content .alert-caution .alert-title { color: var(--alert-caution); }
+
+/* ---------- スクロールバー ---------- */
+
+.toc::-webkit-scrollbar,
+.content::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.toc::-webkit-scrollbar-thumb,
+.content::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 8px;
+  background-clip: content-box;
+  background-color: var(--scrollbar);
+}
+
+.content::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-hover);
+}
+
+
+/* ---------- メモ ---------- */
+
+/* メモが付いている行 */
+.content .has-memo {
+  background: var(--memo-highlight);
+  box-shadow: -6px 0 0 0 var(--memo-accent);
+  border-radius: 2px;
+}
+
+/* マーカーは表やコードブロックの内側に置けないため content 上に絶対配置する */
+.memo-marker,
+.memo-add {
+  position: absolute;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1;
+  text-align: center;
+  cursor: pointer;
+}
+
+.memo-marker {
+  border-color: var(--memo-accent);
+  cursor: grab;
+}
+
+.memo-marker:active {
+  cursor: grabbing;
+}
+
+.memo-add {
+  color: var(--muted);
+  opacity: 0.55;
+}
+
+/* 見た目より広い当たり判定を持たせて、狙って押しやすくする */
+.memo-add::before,
+.memo-marker::before {
+  content: '';
+  position: absolute;
+  inset: -8px -12px;
+}
+
+.memo-add:hover {
+  opacity: 1;
+  border-color: var(--memo-accent);
+}
+
+/* ドラッグ中のドロップ候補 */
+body.memo-dragging .content .doc [data-line] {
+  transition: none;
+}
+
+.content .memo-drop-target {
+  outline: 2px dashed var(--memo-accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* ---------- 迷子メモ ---------- */
+
+.orphans {
+  flex: 0 0 auto;
+  max-height: 30%;
+  overflow-y: auto;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--code-bg);
+  font-size: 12.5px;
+}
+
+.orphans-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.orphans-title:hover {
+  color: var(--fg);
+}
+
+.orphans-caret {
+  font-size: 9px;
+  line-height: 1;
+}
+
+/* 畳んだときは件数の 1 行だけにして、本文の領域を空ける */
+.orphans.collapsed {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.orphans.collapsed .orphans-title {
+  margin-bottom: 0;
+}
+
+.orphans-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.orphan-card {
+  position: relative;
+  width: 240px;
+  padding: 8px 10px;
+  border: 1px solid var(--memo-accent);
+  border-radius: 6px;
+  background: var(--bg);
+  cursor: grab;
+}
+
+.orphan-body {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.orphan-source {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orphan-delete {
+  margin-top: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* ---------- メモの編集ポップアップ ---------- */
+
+.memo-popover {
+  position: fixed;
+  z-index: 10;
+  width: 320px;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--widget-bg);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+  font-family: var(--preview-font-family);
+  font-size: 13px;
+}
+
+.memo-popover-heading {
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--muted);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.memo-card + .memo-card {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.memo-card textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--input-border);
+  border-radius: 4px;
+  background: var(--input-bg);
+  color: var(--input-fg);
+  font-family: var(--preview-font-family);
+  font-size: 13px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.memo-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.memo-actions button {
+  padding: 3px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 4px;
+  background: var(--button-secondary-bg);
+  color: var(--button-secondary-fg);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.memo-actions .memo-primary {
+  border-color: transparent;
+  background: var(--button-bg);
+  color: var(--button-fg);
+}
+
+/* ---------- メモを 1 件だけ移す操作 ---------- */
+
+.move-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 20;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border: 1px solid var(--memo-accent);
+  border-radius: 20px;
+  background: var(--widget-bg);
+  color: var(--fg);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  font-family: var(--preview-font-family);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+body.memo-moving .content .doc [data-line] {
+  cursor: crosshair;
+}
