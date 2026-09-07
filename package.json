@@ -3,7 +3,7 @@
   "displayName": "Markdown Review Memo",
   "description": "Markdown を読みやすく表示し、行ごとにメモを残せるプレビュー",
   "version": "0.11.0",
-  "publisher": "hirokisano",
+  "publisher": "hrksn",
   "license": "MIT",
   "repository": {
     "type": "git",
