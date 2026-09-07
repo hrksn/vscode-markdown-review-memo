@@ -20,6 +20,20 @@ Markdown を読みやすく表示し、行ごとにメモを残せる VS Code �
 | **メモの移動** | メモのマーカーをドラッグして別の行にドロップすると付け替わる |
 | **位置の追従** | 本文を編集して行がずれてもメモは追従する |
 
+## インストール
+
+[Releases](https://github.com/hrksn/vscode-markdown-review-memo/releases) から `.vsix` をダウンロードして、次のいずれかで入れてください。
+
+- 拡張機能ビュー（`Cmd+Shift+X` / `Ctrl+Shift+X`）→ 右上の `...` →「VSIX からのインストール...」
+- コマンドパレット → `Extensions: Install from VSIX...`
+- ターミナル
+
+  ```bash
+  code --install-extension vscode-markdown-review-memo.vsix
+  ```
+
+Marketplace には公開していないため、更新は手動です（新しい `.vsix` を同じ手順で入れ直してください）。
+
 ## 使い方
 
 Markdown ファイルを開いた状態で、次のいずれかを実行します。
