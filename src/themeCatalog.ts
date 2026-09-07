@@ -121,12 +121,12 @@ function defaultColors(dark: boolean): ThemeColors {
 }
 
 /**
- * 設定 `markdownMemo.preview.themes` で定義された配色を読む。
+ * 設定 `markdownReviewMemo.preview.themes` で定義された配色を読む。
  * 同じ名前の組み込みテーマがあれば、書かれた色だけを上書きする（全色を書き写す必要はない）。
  */
 export function configuredThemes(): Record<string, ThemeDefinition> {
   const configured = vscode.workspace
-    .getConfiguration('markdownMemo.preview')
+    .getConfiguration('markdownReviewMemo.preview')
     .get<Record<string, unknown>>('themes');
   const result: Record<string, ThemeDefinition> = {};
   if (!configured || typeof configured !== 'object') {

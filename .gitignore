@@ -8,4 +8,4 @@ media/highlight-light.css
 media/highlight-dark.css
 *.vsix
 .DS_Store
-.markdown-memo/
+.markdown-review-memo/

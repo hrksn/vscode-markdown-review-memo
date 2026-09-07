@@ -40,7 +40,7 @@ type InboundMessage =
 const UPDATE_DEBOUNCE_MS = 150;
 
 function readSettings(): PreviewSettings {
-  const config = vscode.workspace.getConfiguration('markdownMemo.preview');
+  const config = vscode.workspace.getConfiguration('markdownReviewMemo.preview');
   return {
     fontFamily: config.get('fontFamily', 'sans-serif'),
     fontSize: config.get('fontSize', 15),
@@ -73,7 +73,7 @@ function createNonce(): string {
 }
 
 export class PreviewPanel {
-  public static readonly viewType = 'markdownMemo.preview';
+  public static readonly viewType = 'markdownReviewMemo.preview';
   /** ドキュメント URI ごとに、開いているプレビューを保持する（同じファイルを複数枚開ける）。 */
   private static readonly panels = new Map<string, PreviewPanel[]>();
 
@@ -137,11 +137,11 @@ export class PreviewPanel {
 
     vscode.workspace.onDidChangeConfiguration(
       (event) => {
-        if (!event.affectsConfiguration('markdownMemo.preview')) {
+        if (!event.affectsConfiguration('markdownReviewMemo.preview')) {
           return;
         }
         // CSP は HTML に埋め込んでいるため、外部読み込みの可否が変わったら作り直す
-        if (event.affectsConfiguration('markdownMemo.preview.allowRemoteContent')) {
+        if (event.affectsConfiguration('markdownReviewMemo.preview.allowRemoteContent')) {
           this.webviewReady = false;
           this.panel.webview.html = this.buildHtml();
           return;
@@ -301,7 +301,7 @@ export class PreviewPanel {
   }
 
   public toggleToc(): void {
-    const config = vscode.workspace.getConfiguration('markdownMemo.preview');
+    const config = vscode.workspace.getConfiguration('markdownReviewMemo.preview');
     const current = config.get('showToc', true);
     void config.update('showToc', !current, vscode.ConfigurationTarget.Global);
   }

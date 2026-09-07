@@ -1,8 +1,8 @@
 {
   "name": "vscode-markdown-review-memo",
-  "displayName": "Markdown Memo Preview",
+  "displayName": "Markdown Review Memo",
   "description": "Markdown を読みやすく表示し、行ごとにメモを残せるプレビュー",
-  "version": "0.10.3",
+  "version": "0.11.0",
   "publisher": "hirokisano",
   "license": "MIT",
   "repository": {
@@ -17,130 +17,130 @@
     "Other"
   ],
   "activationEvents": [
-    "onWebviewPanel:markdownMemo.preview"
+    "onWebviewPanel:markdownReviewMemo.preview"
   ],
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
       {
-        "command": "markdownMemo.openPreview",
-        "title": "Markdown Memo: プレビューを開く",
+        "command": "markdownReviewMemo.openPreview",
+        "title": "Markdown Review Memo: プレビューを開く",
         "icon": "$(open-preview)"
       },
       {
-        "command": "markdownMemo.openPreviewToSide",
-        "title": "Markdown Memo: 横にプレビューを開く",
+        "command": "markdownReviewMemo.openPreviewToSide",
+        "title": "Markdown Review Memo: 横にプレビューを開く",
         "icon": "$(open-preview)"
       },
       {
-        "command": "markdownMemo.toggleToc",
-        "title": "Markdown Memo: 目次の表示を切り替える"
+        "command": "markdownReviewMemo.toggleToc",
+        "title": "Markdown Review Memo: 目次の表示を切り替える"
       },
       {
-        "command": "markdownMemo.selectTheme",
-        "title": "Markdown Memo: プレビューの配色を選ぶ"
+        "command": "markdownReviewMemo.selectTheme",
+        "title": "Markdown Review Memo: プレビューの配色を選ぶ"
       }
     ],
     "menus": {
       "editor/title": [
         {
-          "command": "markdownMemo.openPreviewToSide",
+          "command": "markdownReviewMemo.openPreviewToSide",
           "when": "editorLangId == markdown",
           "group": "navigation"
         }
       ],
       "commandPalette": [
         {
-          "command": "markdownMemo.openPreview",
+          "command": "markdownReviewMemo.openPreview",
           "when": "editorLangId == markdown"
         },
         {
-          "command": "markdownMemo.openPreviewToSide",
+          "command": "markdownReviewMemo.openPreviewToSide",
           "when": "editorLangId == markdown"
         }
       ]
     },
     "keybindings": [
       {
-        "command": "markdownMemo.openPreviewToSide",
+        "command": "markdownReviewMemo.openPreviewToSide",
         "key": "ctrl+shift+alt+v",
         "mac": "cmd+shift+alt+v",
         "when": "editorLangId == markdown"
       }
     ],
     "configuration": {
-      "title": "Markdown Memo Preview",
+      "title": "Markdown Review Memo",
       "properties": {
-        "markdownMemo.preview.fontFamily": {
+        "markdownReviewMemo.preview.fontFamily": {
           "type": "string",
           "default": "-apple-system, BlinkMacSystemFont, \"Helvetica Neue\", \"Hiragino Sans\", \"Hiragino Kaku Gothic ProN\", \"Yu Gothic\", \"Noto Sans JP\", Meiryo, sans-serif",
           "description": "プレビュー本文のフォント。日本語が読みやすいフォントを先頭に置いてください。"
         },
-        "markdownMemo.preview.fontSize": {
+        "markdownReviewMemo.preview.fontSize": {
           "type": "number",
           "default": 15,
           "minimum": 8,
           "maximum": 40,
           "description": "プレビュー本文のフォントサイズ (px)。"
         },
-        "markdownMemo.preview.lineHeight": {
+        "markdownReviewMemo.preview.lineHeight": {
           "type": "number",
           "default": 1.9,
           "minimum": 1,
           "maximum": 3,
           "description": "プレビュー本文の行の高さ（フォントサイズに対する倍率）。"
         },
-        "markdownMemo.preview.maxWidth": {
+        "markdownReviewMemo.preview.maxWidth": {
           "type": "number",
           "default": 900,
           "minimum": 400,
           "maximum": 3000,
           "description": "本文の最大幅 (px)。1行が長くなりすぎるのを防ぎます。"
         },
-        "markdownMemo.preview.breaks": {
+        "markdownReviewMemo.preview.breaks": {
           "type": "boolean",
           "default": false,
           "description": "ソースの改行をそのまま <br> として表示します。off の場合は Markdown 標準どおり段落内の改行を結合します。"
         },
-        "markdownMemo.preview.allowHtml": {
+        "markdownReviewMemo.preview.allowHtml": {
           "type": "boolean",
           "default": true,
           "description": "Markdown に直接書かれた HTML を解釈します。off にすると HTML はそのまま文字として表示されます。信頼できない文書を読むときは off にしてください。"
         },
-        "markdownMemo.preview.allowRemoteContent": {
+        "markdownReviewMemo.preview.allowRemoteContent": {
           "type": "boolean",
           "default": false,
           "description": "外部（https）の画像・フォントの読み込みを許可します。off の間はプレビューから外部サーバーへ一切通信しないため、文書を開いたことを相手に知られません。"
         },
-        "markdownMemo.preview.confirmExternalLinks": {
+        "markdownReviewMemo.preview.confirmExternalLinks": {
           "type": "boolean",
           "default": true,
           "description": "外部サイトへのリンクと、ワークスペースの外にあるファイルへのリンクを開く前に確認します。"
         },
-        "markdownMemo.preview.showToc": {
+        "markdownReviewMemo.preview.showToc": {
           "type": "boolean",
           "default": true,
           "description": "見出しから生成した目次をプレビュー左側に表示します。"
         },
-        "markdownMemo.preview.scrollSync": {
+        "markdownReviewMemo.preview.scrollSync": {
           "type": "boolean",
           "default": true,
           "description": "エディタとプレビューのスクロール位置を同期します。"
         },
-        "markdownMemo.preview.openInNewColumn": {
+        "markdownReviewMemo.preview.openInNewColumn": {
           "type": "boolean",
           "default": true,
           "description": "プレビューを開くたびに新しい列に開きます。同じファイルを 2 枚並べて、離れた箇所を突き合わせられます。off にすると、プレビューはすべて 1 つの列にまとめられ（タブで切り替え）、同じファイルのプレビューは 2 枚目を作らずに手前へ出します。"
         },
-        "markdownMemo.preview.theme": {
+        "markdownReviewMemo.preview.theme": {
           "type": "string",
           "default": "",
-          "description": "プレビューだけに使う配色。この拡張の配色（paper / ink / sepia）か、VS Code にインストール済みのテーマ名を指定します。空にするとエディタのテーマに追従します。「Markdown Memo: プレビューの配色を選ぶ」コマンドから一覧で選べます。"
+          "description": "プレビューだけに使う配色。この拡張の配色（paper / ink / sepia）か、VS Code にインストール済みのテーマ名を指定します。空にするとエディタのテーマに追従します。「Markdown Review Memo: プレビューの配色を選ぶ」コマンドから一覧で選べます。"
         },
-        "markdownMemo.preview.themes": {
+        "markdownReviewMemo.preview.themes": {
           "type": "object",
           "default": {},
-          "markdownDescription": "プレビューの配色を追加・上書きします。キーが `markdownMemo.preview.theme` に指定する名前になります。`paper` / `ink` / `sepia` と同じ名前を使うと、書いた色だけが上書きされます（全色を書き写す必要はありません）。色は CSS 変数名（`--bg`、`--fg`、`--accent` など）で指定します。",
+          "markdownDescription": "プレビューの配色を追加・上書きします。キーが `markdownReviewMemo.preview.theme` に指定する名前になります。`paper` / `ink` / `sepia` と同じ名前を使うと、書いた色だけが上書きされます（全色を書き写す必要はありません）。色は CSS 変数名（`--bg`、`--fg`、`--accent` など）で指定します。",
           "additionalProperties": {
             "type": "object",
             "properties": {
@@ -162,7 +162,7 @@
             }
           }
         },
-        "markdownMemo.preview.codeTheme": {
+        "markdownReviewMemo.preview.codeTheme": {
           "type": "string",
           "enum": [
             "auto",
@@ -170,7 +170,7 @@
             "dark"
           ],
           "default": "auto",
-          "description": "コードブロックの配色。auto はプレビューの配色（markdownMemo.preview.theme、未指定ならエディタのテーマ）の明暗に従います。"
+          "description": "コードブロックの配色。auto はプレビューの配色（markdownReviewMemo.preview.theme、未指定ならエディタのテーマ）の明暗に従います。"
         }
       }
     }

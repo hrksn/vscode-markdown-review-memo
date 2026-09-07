@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'node:path';
 import { createAnchor, type Memo, type ResolvedMemo } from './memoAnchor';
 
-const STORAGE_DIR = '.markdown-memo';
+const STORAGE_DIR = '.markdown-review-memo';
 
 interface MemoFile {
   version: 1;

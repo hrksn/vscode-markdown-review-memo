@@ -1,4 +1,4 @@
-# Markdown Memo Preview
+# Markdown Review Memo
 
 Markdown を読みやすく表示し、行ごとにメモを残せる VS Code 拡張機能です。
 メモは Markdown 本文には書き込まず、別ファイルに保存します。
@@ -40,7 +40,7 @@ Markdown ファイルを開いた状態で、次のいずれかを実行しま�
 
 - エディタ右上のプレビューアイコン
 - `Cmd+Shift+Alt+V`（Windows/Linux は `Ctrl+Shift+Alt+V`）
-- コマンドパレット → `Markdown Memo: 横にプレビューを開く`
+- コマンドパレット → `Markdown Review Memo: 横にプレビューを開く`
 
 VS Code 標準のプレビュー（`Cmd+Shift+V`）とは別物です。標準のほうも今までどおり使えます。
 
@@ -65,7 +65,7 @@ VS Code 標準のプレビュー（`Cmd+Shift+V`）とは別物です。標準�
 
 ### 列を増やしたくないとき
 
-`markdownMemo.preview.openInNewColumn` を `false` にすると、**プレビューは 1 つの列にまとめられます**。
+`markdownReviewMemo.preview.openInNewColumn` を `false` にすると、**プレビューは 1 つの列にまとめられます**。
 
 ```
    1列目        2列目
@@ -90,7 +90,7 @@ VS Code 標準のプレビュー（`Cmd+Shift+V`）とは別物です。標準�
 
 ## プレビューだけ配色を変える
 
-コマンドパレット → `Markdown Memo: プレビューの配色を選ぶ`。
+コマンドパレット → `Markdown Review Memo: プレビューの配色を選ぶ`。
 選ぶとプレビューだけがその配色になり、エディタの見た目は変わりません。「エディタのテーマに追従」を選べば元に戻ります。
 
 一覧は 2 段構成です。
@@ -110,11 +110,11 @@ VS Code 標準のプレビュー（`Cmd+Shift+V`）とは別物です。標準�
 
 ### 配色を自分で定義する
 
-`markdownMemo.preview.themes` に書くと、上の 3 つを**上書き**したり、**新しい配色を追加**したりできます。
+`markdownReviewMemo.preview.themes` に書くと、上の 3 つを**上書き**したり、**新しい配色を追加**したりできます。
 
 ```jsonc
 {
-  "markdownMemo.preview.themes": {
+  "markdownReviewMemo.preview.themes": {
     // 組み込みの paper の背景だけを変える（他の色とラベルはそのまま）
     "paper": {
       "colors": { "--bg": "#ffffff" }
@@ -130,11 +130,11 @@ VS Code 標準のプレビュー（`Cmd+Shift+V`）とは別物です。標準�
       }
     }
   },
-  "markdownMemo.preview.theme": "midnight"
+  "markdownReviewMemo.preview.theme": "midnight"
 }
 ```
 
-追加した配色も `Markdown Memo: プレビューの配色を選ぶ` の一覧に出ます。
+追加した配色も `Markdown Review Memo: プレビューの配色を選ぶ` の一覧に出ます。
 `--` は省略しても構いません（`"bg": "#ffffff"` と書けます）。
 
 指定できる主な色は次のとおりです。
@@ -164,7 +164,7 @@ VS Code 標準のプレビュー（`Cmd+Shift+V`）とは別物です。標準�
 
 
 
-設定 `markdownMemo.preview.theme` に直接テーマ名を書いても同じです（空文字で追従）。
+設定 `markdownReviewMemo.preview.theme` に直接テーマ名を書いても同じです（空文字で追従）。
 
 拡張でインストールしたテーマもそのまま候補に出ます（テーマを提供する拡張から定義を読み込んでいます）。
 
@@ -181,19 +181,19 @@ VS Code 標準のプレビュー（`Cmd+Shift+V`）とは別物です。標準�
 
 ### 保存先
 
-ワークスペース直下の `.markdown-memo/` に、対象ファイルと同じ構成で JSON を置きます。
+ワークスペース直下の `.markdown-review-memo/` に、対象ファイルと同じ構成で JSON を置きます。
 
 ```
 プロジェクト/
 ├── docs/
 │   └── 仕様.md
-└── .markdown-memo/
+└── .markdown-review-memo/
     └── docs/
         └── 仕様.md.json
 ```
 
 Markdown 本文は一切書き換えません。メモをチームで共有したければ、このディレクトリをコミットしてください。
-共有しない場合は `.gitignore` に `.markdown-memo/` を足してください。
+共有しない場合は `.gitignore` に `.markdown-review-memo/` を足してください。
 
 ### 本文を編集したときの追従
 
@@ -220,7 +220,7 @@ Markdown 本文は一切書き換えません。メモをチームで共有し�
 
 ## 設定
 
-すべて `markdownMemo.preview.*` です。
+すべて `markdownReviewMemo.preview.*` です。
 
 | 設定キー | 既定値 | 説明 |
 | --- | --- | --- |

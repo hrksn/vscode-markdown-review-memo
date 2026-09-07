@@ -1,4 +1,4 @@
-# Markdown Memo Preview 動作確認
+# Markdown Review Memo 動作確認
 
 このファイルはプレビュー表示の確認用サンプルです。**太字**、*斜体*、`インラインコード`、~~打ち消し~~ が並びます。
 日本語の長い文章でも行間と 1 行の長さが読みやすい範囲に収まるかを確認します。設計メモや議事録のように、日本語と英数字が混ざった文章でも視線が迷わないことが狙いです。
@@ -82,9 +82,9 @@ export function slugify(text: string): string {
 
 | 設定キー | 既定値 | 説明 |
 | --- | --- | --- |
-| `markdownMemo.preview.lineHeight` | `1.9` | 行の高さ。日本語は 1.7〜2.0 が読みやすい範囲です |
-| `markdownMemo.preview.allowRemoteContent` | `false` | 外部の画像・フォントを読み込むかどうか。既定では読み込みません |
-| `markdownMemo.preview.openInNewColumn` | `true` | プレビューを開くたびに新しい列へ開くかどうか |
+| `markdownReviewMemo.preview.lineHeight` | `1.9` | 行の高さ。日本語は 1.7〜2.0 が読みやすい範囲です |
+| `markdownReviewMemo.preview.allowRemoteContent` | `false` | 外部の画像・フォントを読み込むかどうか。既定では読み込みません |
+| `markdownReviewMemo.preview.openInNewColumn` | `true` | プレビューを開くたびに新しい列へ開くかどうか |
 
 ## 水平線とリンク
 

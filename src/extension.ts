@@ -30,14 +30,14 @@ export function activate(context: vscode.ExtensionContext): void {
   const store = new MemoStore();
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('markdownMemo.openPreview', () => {
+    vscode.commands.registerCommand('markdownReviewMemo.openPreview', () => {
       openPreview(context, store, vscode.ViewColumn.Active);
     }),
-    vscode.commands.registerCommand('markdownMemo.openPreviewToSide', () => {
+    vscode.commands.registerCommand('markdownReviewMemo.openPreviewToSide', () => {
       openPreview(context, store, vscode.ViewColumn.Beside);
     }),
-    vscode.commands.registerCommand('markdownMemo.selectTheme', async () => {
-      const config = vscode.workspace.getConfiguration('markdownMemo.preview');
+    vscode.commands.registerCommand('markdownReviewMemo.selectTheme', async () => {
+      const config = vscode.workspace.getConfiguration('markdownReviewMemo.preview');
       const current = (config.get('theme', '') ?? '').trim();
 
       const items: Array<vscode.QuickPickItem & { value: string }> = [
@@ -82,7 +82,7 @@ export function activate(context: vscode.ExtensionContext): void {
       await config.update('theme', picked.value, vscode.ConfigurationTarget.Global);
     }),
 
-    vscode.commands.registerCommand('markdownMemo.toggleToc', () => {
+    vscode.commands.registerCommand('markdownReviewMemo.toggleToc', () => {
       const preview = PreviewPanel.active() ?? PreviewPanel.any();
       if (!preview) {
         vscode.window.showInformationMessage('プレビューが開かれていません。');
