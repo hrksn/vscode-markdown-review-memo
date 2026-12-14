@@ -39,6 +39,10 @@
       {
         "command": "markdownReviewMemo.selectTheme",
         "title": "Markdown Review Memo: プレビューの配色を選ぶ"
+      },
+      {
+        "command": "markdownReviewMemo.openLinkInNewTab",
+        "title": "リンク先を新しいタブで開く"
       }
     ],
     "menus": {
@@ -57,6 +61,17 @@
         {
           "command": "markdownReviewMemo.openPreviewToSide",
           "when": "editorLangId == markdown"
+        },
+        {
+          "command": "markdownReviewMemo.openLinkInNewTab",
+          "when": "false"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "markdownReviewMemo.openLinkInNewTab",
+          "when": "webviewId == 'markdownReviewMemo.preview' && webviewSection == 'link'",
+          "group": "navigation"
         }
       ]
     },

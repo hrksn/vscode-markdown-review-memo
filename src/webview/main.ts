@@ -45,6 +45,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
 interface PanelState {
   uri?: string;
+  /** 右クリックで新しいタブとして開いたプレビューか。VS Code 再起動後の復元で使う */
+  keepAlive?: boolean;
   orphansCollapsed?: boolean;
   tocCollapsed?: boolean;
 }
@@ -728,6 +730,21 @@ function wrapTables(): void {
   }
 }
 
+/**
+ * ファイルへのリンクに、右クリックメニュー（リンク先を新しいタブで開く）用の値を付ける。
+ * VS Code は、右クリックした要素と親要素の data-vscode-context をまとめてコマンドに渡す。
+ * 外部サイトへのリンクには付けない。
+ */
+function decorateLinks(): void {
+  for (const anchor of content.querySelectorAll<HTMLAnchorElement>('.doc a[href]')) {
+    const href = anchor.getAttribute('href') ?? '';
+    if (href.length === 0 || /^(https?|mailto):/i.test(href)) {
+      continue;
+    }
+    anchor.dataset.vscodeContext = JSON.stringify({ webviewSection: 'link', href });
+  }
+}
+
 function updateContent(html: string, toc: TocEntry[]): void {
   const previousLine = lineOffsets.length > 0 ? lineForOffset(content.scrollTop) : 0;
   closePopover();
@@ -736,6 +753,7 @@ function updateContent(html: string, toc: TocEntry[]): void {
   content.appendChild(addButton);
   addButton.hidden = true;
   decorateCodeBlocks();
+  decorateLinks();
   wrapTables();
   buildToc(toc);
   rebuildLineOffsets();
@@ -756,6 +774,11 @@ function scrollToFragment(encoded: string): void {
   } catch {
     // 壊れたエンコードはそのまま id として探す
   }
+  revealFragment(fragment);
+}
+
+/** デコード済みの見出し名（または HTML の id）の位置へスクロールする。 */
+function revealFragment(fragment: string): void {
   // 見出しを先に探し、無ければ本文に直接書かれた HTML の id / name を探す。
   // 本文の中に限るのは、プレビューの枠（id="content" など）に飛ばないようにするため
   const heading = findHeading(currentToc, fragment);
@@ -846,6 +869,10 @@ content.addEventListener('mouseover', (event) => {
     vscode.postMessage({ type: 'describeLink', id, href });
   }, LINK_TIP_DELAY_MS);
 });
+
+// 右クリックメニューと重ならないよう、行き先の表示を消す。
+// preventDefault すると VS Code のメニューが出なくなるので、消すだけにする
+content.addEventListener('contextmenu', hideLinkTip);
 
 content.addEventListener('mouseout', (event) => {
   if (!hoveredLink) {
@@ -1121,7 +1148,12 @@ window.addEventListener('message', (event: MessageEvent) => {
       content.scrollTop = offsetForLine(message.line);
       break;
     case 'documentUri':
-      patchState({ uri: message.uri });
+      patchState({ uri: message.uri, keepAlive: message.keepAlive === true });
+      // どのプレビューで右クリックされたかを、メニューのコマンドに伝える
+      document.body.dataset.vscodeContext = JSON.stringify({ previewId: message.previewId });
+      break;
+    case 'revealFragment':
+      revealFragment(message.fragment);
       break;
     case 'linkInfo':
       showLinkTip(message.id, message.label, message.problem ?? null);
