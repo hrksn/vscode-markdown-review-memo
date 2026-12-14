@@ -8,3 +8,4 @@ tsconfig.json
 **/*.map
 .preview-check/
 test/**
+.yomiyasu/**
