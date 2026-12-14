@@ -82,6 +82,19 @@ export function activate(context: vscode.ExtensionContext): void {
       await config.update('theme', picked.value, vscode.ConfigurationTarget.Global);
     }),
 
+    // プレビュー内のリンクの右クリックメニューから呼ばれる。引数は WebView の data-vscode-context の値
+    vscode.commands.registerCommand(
+      'markdownReviewMemo.openLinkInNewTab',
+      (context?: { href?: string; previewId?: string }) => {
+        const preview =
+          (context?.previewId ? PreviewPanel.byId(context.previewId) : undefined) ?? PreviewPanel.active();
+        if (!preview || !context?.href) {
+          return;
+        }
+        void preview.openLinkInNewTab(context.href);
+      }
+    ),
+
     vscode.commands.registerCommand('markdownReviewMemo.toggleToc', () => {
       const preview = PreviewPanel.active() ?? PreviewPanel.any();
       if (!preview) {
@@ -96,14 +109,15 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.window.registerWebviewPanelSerializer(PreviewPanel.viewType, {
       async deserializeWebviewPanel(panel: vscode.WebviewPanel, state: unknown) {
-        const uri = (state as { uri?: string } | undefined)?.uri;
+        const saved = state as { uri?: string; keepAlive?: boolean } | undefined;
+        const uri = saved?.uri;
         if (!uri) {
           panel.dispose();
           return;
         }
         try {
           const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(uri));
-          PreviewPanel.revive(panel, context.extensionUri, store, document);
+          PreviewPanel.revive(panel, context.extensionUri, store, document, saved?.keepAlive === true);
         } catch {
           panel.dispose();
         }

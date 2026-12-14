@@ -2,7 +2,7 @@
   "name": "vscode-markdown-review-memo",
   "displayName": "Markdown Review Memo",
   "description": "Markdown を読みやすく表示し、行ごとにメモを残せるプレビュー",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "publisher": "hrksn",
   "license": "MIT",
   "repository": {
@@ -39,6 +39,10 @@
       {
         "command": "markdownReviewMemo.selectTheme",
         "title": "Markdown Review Memo: プレビューの配色を選ぶ"
+      },
+      {
+        "command": "markdownReviewMemo.openLinkInNewTab",
+        "title": "リンク先を新しいタブで開く"
       }
     ],
     "menus": {
@@ -57,6 +61,17 @@
         {
           "command": "markdownReviewMemo.openPreviewToSide",
           "when": "editorLangId == markdown"
+        },
+        {
+          "command": "markdownReviewMemo.openLinkInNewTab",
+          "when": "false"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "markdownReviewMemo.openLinkInNewTab",
+          "when": "webviewId == 'markdownReviewMemo.preview' && webviewSection == 'link'",
+          "group": "navigation"
         }
       ]
     },

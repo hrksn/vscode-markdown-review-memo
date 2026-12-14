@@ -1,5 +1,6 @@
 import MarkdownIt from 'markdown-it';
 import hljs from 'highlight.js/lib/common';
+import { findHeading, slugify } from './headingSlug';
 
 /** 目次の 1 項目。line はソース上の 0 始まり行番号。 */
 export interface TocEntry {
@@ -30,23 +31,6 @@ const ALERT_TYPES: Record<string, { label: string; icon: string }> = {
   WARNING: { label: 'Warning', icon: '⚠' },
   CAUTION: { label: 'Caution', icon: '⛔' },
 };
-
-/**
- * 見出しテキストから GitHub 風のアンカーを作る。
- * 日本語は落とさずそのまま残し、重複時のみ連番を付ける。
- */
-function slugify(text: string, used: Map<string, number>): string {
-  const base =
-    text
-      .trim()
-      .toLowerCase()
-      .replace(/[\s]+/g, '-')
-      .replace(/[!"#$%&'()*+,./:;<=>?@[\]^`{|}~]/g, '')
-      .replace(/^-+|-+$/g, '') || 'section';
-  const count = used.get(base) ?? 0;
-  used.set(base, count + 1);
-  return count === 0 ? base : `${base}-${count}`;
-}
 
 function escapeHtml(text: string): string {
   return text
@@ -164,6 +148,13 @@ function createMarkdownIt(options: RenderOptions): MarkdownIt {
     highlight: () => '', // fence ルールで自前処理するため未使用
   });
 
+  // 「詳細設計.md」「README.md」のようなファイル名を、.md（モルドバのドメイン）の URL と
+  // 見なして http:// のリンクにしてしまう。GitHub と同じく、スキームの無いものは
+  // www. で始まるときだけリンクにする（https:// やメールアドレスは従来どおり）。
+  const matchLinks = md.linkify.match.bind(md.linkify);
+  md.linkify.match = (text) =>
+    (matchLinks(text) ?? []).filter((link) => link.schema !== '' || /^www\./i.test(link.raw));
+
   md.use(taskListPlugin);
   md.use(alertPlugin);
 
@@ -247,4 +238,24 @@ export function render(markdown: string, options: RenderOptions): RenderResult {
   const toc = applyHeadings(tokens);
   const html = md.renderer.render(tokens, md.options, env);
   return { html, toc };
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * リンクの # 以降（デコード済み）が指す行を、0 始まりの行番号で返す。見つからなければ undefined。
+ * 見出しは Markdown として解析して探すので、コードブロック内の「# コメント」には反応しない。
+ * 見出しで見つからなければ、本文に直接書かれた HTML の id / name 属性を探す。
+ */
+export function findHeadingLine(markdown: string, fragment: string): number | undefined {
+  const tokens = new MarkdownIt({ html: true }).parse(markdown, {});
+  const heading = findHeading(applyHeadings(tokens), fragment);
+  if (heading) {
+    return heading.line;
+  }
+  const attribute = new RegExp(`\\b(?:id|name)\\s*=\\s*["']${escapeRegExp(fragment)}["']`);
+  const index = markdown.split(/\r?\n/).findIndex((line) => attribute.test(line));
+  return index >= 0 ? index : undefined;
 }

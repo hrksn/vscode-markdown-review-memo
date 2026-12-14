@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'node:path';
-import { render, type TocEntry } from './renderer';
+import { findHeadingLine, render, type TocEntry } from './renderer';
 import { MemoStore } from './memoStore';
 import { resolveMemos } from './memoAnchor';
 import {
@@ -32,12 +32,48 @@ type InboundMessage =
   | { type: 'ready' }
   | { type: 'scrolled'; line: number }
   | { type: 'openLink'; href: string }
+  | { type: 'describeLink'; id: number; href: string }
   | { type: 'addMemo'; line: number; body: string }
   | { type: 'updateMemo'; id: string; body: string }
   | { type: 'removeMemo'; id: string }
   | { type: 'moveMemo'; ids: string[]; line: number };
 
 const UPDATE_DEBOUNCE_MS = 150;
+/** これより大きいファイルは、ホバー時に見出しの有無を調べない */
+const HEADING_CHECK_MAX_BYTES = 2 * 1024 * 1024;
+
+/** プレビューを作るときの指定。 */
+interface CreateOptions {
+  /** 開いたあとに表示する見出し（リンクの # 以降をデコードしたもの） */
+  fragment?: string;
+  /**
+   * エディタに出ていないドキュメントでもプレビューを保つか。
+   * VS Code は、拡張機能が開いただけでエディタに出ていないドキュメントを
+   * 3 分ほどで閉じる。そのままではプレビューも一緒に消えるため、閉じられたら開き直す。
+   */
+  keepAlive?: boolean;
+  /** true ならフォーカスを今の場所に残す */
+  preserveFocus?: boolean;
+}
+
+/** プレビュー内のリンクの行き先。 */
+type LinkTarget =
+  | { kind: 'external'; href: string }
+  /** fragment は # 以降をデコードしたもの。無ければ空文字 */
+  | { kind: 'file'; uri: vscode.Uri; fragment: string };
+
+/** %E8%A9%B3 のようにエンコードされた部分を戻す。壊れた並びはそのまま返す。 */
+function safeDecode(text: string, decode: (text: string) => string = decodeURIComponent): string {
+  try {
+    return decode(text);
+  } catch {
+    return text;
+  }
+}
+
+function isMarkdownPath(filePath: string): boolean {
+  return /\.(md|markdown|mdown|mkd)$/i.test(filePath);
+}
 
 function readSettings(): PreviewSettings {
   const config = vscode.workspace.getConfiguration('markdownReviewMemo.preview');
@@ -82,6 +118,12 @@ export class PreviewPanel {
   /** WebView 発のスクロールでエディタを動かした直後は、その反射を無視する */
   private suppressEditorSyncUntil = 0;
   private webviewReady = false;
+  private disposed = false;
+  /** 右クリックメニューから、どのプレビューで操作されたかを見分けるための番号 */
+  private readonly id = createNonce();
+  /** WebView の準備ができたら表示する見出し */
+  private pendingFragment: string | undefined;
+  private readonly keepAlive: boolean;
 
   private constructor(
     private readonly panel: vscode.WebviewPanel,
@@ -93,8 +135,11 @@ export class PreviewPanel {
      * 2 枚目以降は false。離れた 2 箇所を並べて見るのが目的なので、
      * 両方が追従すると片方を動かしたときにもう片方も動いて用をなさない。
      */
-    private readonly syncScroll: boolean
+    private readonly syncScroll: boolean,
+    options: CreateOptions = {}
   ) {
+    this.pendingFragment = options.fragment || undefined;
+    this.keepAlive = options.keepAlive === true;
     this.panel.webview.html = this.buildHtml();
 
     this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
@@ -127,9 +172,14 @@ export class PreviewPanel {
 
     vscode.workspace.onDidCloseTextDocument(
       (closed) => {
-        if (closed.uri.toString() === this.document.uri.toString()) {
-          this.panel.dispose();
+        if (closed.uri.toString() !== this.document.uri.toString()) {
+          return;
         }
+        if (this.keepAlive) {
+          void this.reopenDocument();
+          return;
+        }
+        this.panel.dispose();
       },
       null,
       this.disposables
@@ -224,7 +274,8 @@ export class PreviewPanel {
     extensionUri: vscode.Uri,
     store: MemoStore,
     document: vscode.TextDocument,
-    viewColumn: vscode.ViewColumn
+    viewColumn: vscode.ViewColumn,
+    options: CreateOptions = {}
   ): PreviewPanel {
     const key = document.uri.toString();
     const siblings = PreviewPanel.panels.get(key) ?? [];
@@ -234,7 +285,7 @@ export class PreviewPanel {
     const panel = vscode.window.createWebviewPanel(
       PreviewPanel.viewType,
       isFirst ? `プレビュー: ${name}` : `プレビュー: ${name} (${siblings.length + 1})`,
-      { viewColumn, preserveFocus: true },
+      { viewColumn, preserveFocus: options.preserveFocus ?? true },
       {
         enableScripts: true,
         enableFindWidget: true,
@@ -243,17 +294,32 @@ export class PreviewPanel {
       }
     );
 
-    const preview = new PreviewPanel(panel, extensionUri, store, document, isFirst);
+    const preview = new PreviewPanel(panel, extensionUri, store, document, isFirst, options);
     PreviewPanel.panels.set(key, [...siblings, preview]);
     return preview;
   }
 
-  /** VS Code 再起動後に復元されたパネルを、元のドキュメントに繋ぎ直す。 */
+  /** 右クリックメニューで操作されたプレビュー。 */
+  public static byId(id: string): PreviewPanel | undefined {
+    for (const previews of PreviewPanel.panels.values()) {
+      const found = previews.find((preview) => preview.id === id);
+      if (found) {
+        return found;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * VS Code 再起動後に復元されたパネルを、元のドキュメントに繋ぎ直す。
+   * keepAlive は、右クリックで新しいタブとして開いたプレビューを、復元後も同じ扱いにするため。
+   */
   public static revive(
     panel: vscode.WebviewPanel,
     extensionUri: vscode.Uri,
     store: MemoStore,
-    document: vscode.TextDocument
+    document: vscode.TextDocument,
+    keepAlive = false
   ): void {
     const key = document.uri.toString();
     const siblings = PreviewPanel.panels.get(key) ?? [];
@@ -261,7 +327,9 @@ export class PreviewPanel {
       enableScripts: true,
       localResourceRoots: PreviewPanel.resourceRoots(extensionUri, document),
     };
-    const preview = new PreviewPanel(panel, extensionUri, store, document, siblings.length === 0);
+    const preview = new PreviewPanel(panel, extensionUri, store, document, siblings.length === 0, {
+      keepAlive,
+    });
     PreviewPanel.panels.set(key, [...siblings, preview]);
   }
 
@@ -313,15 +381,24 @@ export class PreviewPanel {
         void this.panel.webview.postMessage({
           type: 'documentUri',
           uri: this.document.uri.toString(),
+          previewId: this.id,
+          keepAlive: this.keepAlive,
         });
         this.postSettings();
         this.update();
+        if (this.pendingFragment) {
+          void this.panel.webview.postMessage({ type: 'revealFragment', fragment: this.pendingFragment });
+          this.pendingFragment = undefined;
+        }
         break;
       case 'scrolled':
         this.revealEditorLine(message.line);
         break;
       case 'openLink':
         void this.openLink(message.href);
+        break;
+      case 'describeLink':
+        void this.describeLink(message.id, message.href);
         break;
       case 'addMemo':
         void this.mutateMemos((store) =>
@@ -361,48 +438,211 @@ export class PreviewPanel {
     return choice === '開く';
   }
 
-  private async openLink(href: string): Promise<void> {
-    const settings = readSettings();
-
+  /**
+   * リンクの行き先を求める。
+   * markdown-it は日本語などを %E8%A9%B3 の形にエンコードして href に入れるため、
+   * パスと # 以降をそれぞれデコードしてから使う。
+   */
+  private resolveLink(href: string): LinkTarget {
     if (/^(https?|mailto):/i.test(href)) {
+      return { kind: 'external', href };
+    }
+    const hashIndex = href.indexOf('#');
+    const beforeHash = hashIndex >= 0 ? href.slice(0, hashIndex) : href;
+    const fragment = hashIndex >= 0 ? safeDecode(href.slice(hashIndex + 1)) : '';
+    const target = safeDecode(beforeHash.split('?')[0]);
+    if (target.length === 0) {
+      // 「#見出し」だけのリンクは、このファイルの中を指す
+      return { kind: 'file', uri: this.document.uri, fragment };
+    }
+    const base = path.dirname(this.document.uri.fsPath);
+    return { kind: 'file', uri: vscode.Uri.file(path.resolve(base, target)), fragment };
+  }
+
+  /** ワークスペースからの相対パス。ワークスペースの外なら絶対パス。 */
+  private displayPath(uri: vscode.Uri): string {
+    return vscode.workspace.asRelativePath(uri);
+  }
+
+  /** エディタで開いていれば未保存の内容を、開いていなければファイルの内容を返す。 */
+  private async readText(uri: vscode.Uri): Promise<string> {
+    const open = vscode.workspace.textDocuments.find(
+      (candidate) => candidate.uri.toString() === uri.toString()
+    );
+    if (open) {
+      return open.getText();
+    }
+    return new TextDecoder('utf-8').decode(await vscode.workspace.fs.readFile(uri));
+  }
+
+  /** ホバーで出す内容。label は行き先のパス、problem はクリックしても辿れない理由。 */
+  private async inspectLink(href: string): Promise<{ label: string; problem: string | null }> {
+    const target = this.resolveLink(href);
+    if (target.kind === 'external') {
+      // ホスト名は xn-- の形のまま残し、パスの %E3%83%91 などだけを戻す
+      return { label: safeDecode(target.href, decodeURI), problem: null };
+    }
+
+    const label = this.displayPath(target.uri) + (target.fragment ? `#${target.fragment}` : '');
+    if (target.uri.toString() === this.document.uri.toString()) {
+      // このファイル自身。未保存（Untitled）でも調べられるよう、ファイルではなく本文を見る
+      const found =
+        !target.fragment || findHeadingLine(this.document.getText(), target.fragment) !== undefined;
+      return { label, problem: found ? null : `見出し「${target.fragment}」が見つかりません` };
+    }
+    let stat: vscode.FileStat;
+    try {
+      stat = await vscode.workspace.fs.stat(target.uri);
+    } catch {
+      return { label, problem: 'ファイルが見つかりません' };
+    }
+    if (stat.type & vscode.FileType.Directory) {
+      return { label, problem: 'フォルダのため開けません' };
+    }
+    if (target.fragment && isMarkdownPath(target.uri.fsPath) && stat.size <= HEADING_CHECK_MAX_BYTES) {
+      try {
+        if (findHeadingLine(await this.readText(target.uri), target.fragment) === undefined) {
+          return { label, problem: `見出し「${target.fragment}」が見つかりません` };
+        }
+      } catch {
+        // 読めないときは、見出しの有無を言わずにパスだけ出す
+      }
+    }
+    return { label, problem: null };
+  }
+
+  private async describeLink(id: number, href: string): Promise<void> {
+    const info = await this.inspectLink(href);
+    void this.panel.webview.postMessage({ type: 'linkInfo', id, ...info });
+  }
+
+  /**
+   * リンク先のファイルを TextDocument として開く。エディタにはまだ出さない。
+   * ワークスペースの外なら確認し、見つからない・開けないときは知らせて undefined を返す。
+   */
+  private async openLinkedDocument(resolved: vscode.Uri): Promise<vscode.TextDocument | undefined> {
+    if (
+      readSettings().confirmExternalLinks &&
+      !this.isInsideWorkspace(resolved) &&
+      !(await this.confirm(resolved.fsPath, 'ワークスペースの外にあるファイルを開こうとしています。'))
+    ) {
+      return undefined;
+    }
+
+    const label = this.displayPath(resolved);
+    try {
+      await vscode.workspace.fs.stat(resolved);
+    } catch {
+      vscode.window.showWarningMessage(`リンク先のファイルが見つかりません: ${label}`);
+      return undefined;
+    }
+    try {
+      return await vscode.workspace.openTextDocument(resolved);
+    } catch {
+      vscode.window.showWarningMessage(`リンク先を開けませんでした: ${label}`);
+      return undefined;
+    }
+  }
+
+  private async openLink(href: string): Promise<void> {
+    const target = this.resolveLink(href);
+
+    if (target.kind === 'external') {
       if (
-        settings.confirmExternalLinks &&
-        !(await this.confirm(href, 'プレビューの外部リンクを開こうとしています。'))
+        readSettings().confirmExternalLinks &&
+        !(await this.confirm(target.href, 'プレビューの外部リンクを開こうとしています。'))
       ) {
         return;
       }
-      await vscode.env.openExternal(vscode.Uri.parse(href));
+      await vscode.env.openExternal(vscode.Uri.parse(target.href));
       return;
     }
 
     // 相対パスのリンクはファイルとして開く
-    const [target, fragment] = href.split('#');
-    const base = path.dirname(this.document.uri.fsPath);
-    const resolved = vscode.Uri.file(path.resolve(base, decodeURIComponent(target || '')));
+    const resolved = target.uri;
+    const opened = await this.openLinkedDocument(resolved);
+    if (!opened) {
+      return;
+    }
+    let editor: vscode.TextEditor;
+    try {
+      editor = await vscode.window.showTextDocument(opened, vscode.ViewColumn.One);
+    } catch {
+      vscode.window.showWarningMessage(`リンク先を開けませんでした: ${this.displayPath(resolved)}`);
+      return;
+    }
 
+    // # 以降を見出しとして扱うのは Markdown だけ
     if (
-      settings.confirmExternalLinks &&
-      !this.isInsideWorkspace(resolved) &&
-      !(await this.confirm(resolved.fsPath, 'ワークスペースの外にあるファイルを開こうとしています。'))
+      !target.fragment ||
+      !(editor.document.languageId === 'markdown' || isMarkdownPath(resolved.fsPath))
     ) {
+      return;
+    }
+    const line = findHeadingLine(editor.document.getText(), target.fragment);
+    if (line === undefined) {
+      vscode.window.showWarningMessage(
+        `見出し「${target.fragment}」が ${path.basename(resolved.fsPath)} に見つかりませんでした。`
+      );
+      return;
+    }
+    const position = new vscode.Position(line, 0);
+    editor.revealRange(new vscode.Range(position, position), vscode.TextEditorRevealType.AtTop);
+  }
+
+  /**
+   * 右クリックメニューの「リンク先を新しいタブで開く」。
+   * Markdown はこのプレビューと同じ列に、新しいタブのプレビューとして開く（今のプレビューは残る）。
+   * Markdown 以外は、エディタの新しいタブで開く（仮のタブにしないので、次に開いたもので置き換わらない）。
+   */
+  public async openLinkInNewTab(href: string): Promise<void> {
+    const target = this.resolveLink(href);
+    if (target.kind === 'external') {
+      await this.openLink(href);
+      return;
+    }
+    const opened = await this.openLinkedDocument(target.uri);
+    if (!opened) {
+      return;
+    }
+
+    if (opened.languageId === 'markdown' || isMarkdownPath(target.uri.fsPath)) {
+      if (target.fragment && findHeadingLine(opened.getText(), target.fragment) === undefined) {
+        vscode.window.showWarningMessage(
+          `見出し「${target.fragment}」が ${path.basename(target.uri.fsPath)} に見つかりませんでした。`
+        );
+      }
+      PreviewPanel.create(
+        this.extensionUri,
+        this.store,
+        opened,
+        this.panel.viewColumn ?? vscode.ViewColumn.Active,
+        { fragment: target.fragment, keepAlive: true, preserveFocus: false }
+      );
       return;
     }
 
     try {
-      const opened = await vscode.workspace.openTextDocument(resolved);
-      const editor = await vscode.window.showTextDocument(opened, vscode.ViewColumn.One);
-      if (fragment) {
-        const index = opened
-          .getText()
-          .split(/\r?\n/)
-          .findIndex((line) => /^#{1,6}\s/.test(line) && line.toLowerCase().includes(fragment.toLowerCase()));
-        if (index >= 0) {
-          const position = new vscode.Position(index, 0);
-          editor.revealRange(new vscode.Range(position, position), vscode.TextEditorRevealType.AtTop);
-        }
-      }
+      await vscode.window.showTextDocument(opened, { viewColumn: vscode.ViewColumn.One, preview: false });
     } catch {
-      vscode.window.showWarningMessage(`リンク先を開けませんでした: ${href}`);
+      vscode.window.showWarningMessage(`リンク先を開けませんでした: ${this.displayPath(target.uri)}`);
+    }
+  }
+
+  /** エディタに出ていないため VS Code に閉じられたドキュメントを開き直し、プレビューを保つ。 */
+  private async reopenDocument(): Promise<void> {
+    try {
+      const reopened = await vscode.workspace.openTextDocument(this.document.uri);
+      if (this.disposed) {
+        return;
+      }
+      this.document = reopened;
+      this.update();
+    } catch {
+      // ファイルが消えたなど、開き直せないときはプレビューも閉じる
+      if (!this.disposed) {
+        this.panel.dispose();
+      }
     }
   }
 
@@ -588,12 +828,14 @@ export class PreviewPanel {
 </div>
 <div class="memo-popover" id="memo-popover" hidden></div>
 <div class="move-hint" id="move-hint" hidden></div>
+<div class="link-tip" id="link-tip" role="tooltip" hidden></div>
 <script nonce="${nonce}" src="${asset('webview.js')}"></script>
 </body>
 </html>`;
   }
 
   private dispose(): void {
+    this.disposed = true;
     const key = this.document.uri.toString();
     const remaining = (PreviewPanel.panels.get(key) ?? []).filter((preview) => preview !== this);
     if (remaining.length === 0) {

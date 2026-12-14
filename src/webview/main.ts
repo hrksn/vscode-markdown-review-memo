@@ -1,3 +1,5 @@
+import { findHeading } from '../headingSlug';
+
 interface TocEntry {
   level: number;
   text: string;
@@ -27,6 +29,7 @@ type OutboundMessage =
   | { type: 'ready' }
   | { type: 'scrolled'; line: number }
   | { type: 'openLink'; href: string }
+  | { type: 'describeLink'; id: number; href: string }
   | { type: 'addMemo'; line: number; body: string }
   | { type: 'updateMemo'; id: string; body: string }
   | { type: 'removeMemo'; id: string }
@@ -42,6 +45,8 @@ declare function acquireVsCodeApi(): VsCodeApi;
 
 interface PanelState {
   uri?: string;
+  /** 右クリックで新しいタブとして開いたプレビューか。VS Code 再起動後の復元で使う */
+  keepAlive?: boolean;
   orphansCollapsed?: boolean;
   tocCollapsed?: boolean;
 }
@@ -58,6 +63,7 @@ const tocElement = document.getElementById('toc') as HTMLElement;
 const orphansElement = document.getElementById('orphans') as HTMLElement;
 const popover = document.getElementById('memo-popover') as HTMLElement;
 const moveHint = document.getElementById('move-hint') as HTMLElement;
+const linkTip = document.getElementById('link-tip') as HTMLElement;
 
 let scrollSyncEnabled = true;
 /** 拡張機能側から動かした直後は、その反射を送り返さない */
@@ -724,13 +730,30 @@ function wrapTables(): void {
   }
 }
 
+/**
+ * ファイルへのリンクに、右クリックメニュー（リンク先を新しいタブで開く）用の値を付ける。
+ * VS Code は、右クリックした要素と親要素の data-vscode-context をまとめてコマンドに渡す。
+ * 外部サイトへのリンクには付けない。
+ */
+function decorateLinks(): void {
+  for (const anchor of content.querySelectorAll<HTMLAnchorElement>('.doc a[href]')) {
+    const href = anchor.getAttribute('href') ?? '';
+    if (href.length === 0 || /^(https?|mailto):/i.test(href)) {
+      continue;
+    }
+    anchor.dataset.vscodeContext = JSON.stringify({ webviewSection: 'link', href });
+  }
+}
+
 function updateContent(html: string, toc: TocEntry[]): void {
   const previousLine = lineOffsets.length > 0 ? lineForOffset(content.scrollTop) : 0;
   closePopover();
+  hideLinkTip();
   content.innerHTML = `<div class="doc">${html}</div>`;
   content.appendChild(addButton);
   addButton.hidden = true;
   decorateCodeBlocks();
+  decorateLinks();
   wrapTables();
   buildToc(toc);
   rebuildLineOffsets();
@@ -742,6 +765,126 @@ function updateContent(html: string, toc: TocEntry[]): void {
   }
   highlightActiveToc();
 }
+
+/** 「#見出し」のリンク先へスクロールする。GitHub 流に書かれたアンカーも探す。 */
+function scrollToFragment(encoded: string): void {
+  let fragment = encoded;
+  try {
+    fragment = decodeURIComponent(encoded);
+  } catch {
+    // 壊れたエンコードはそのまま id として探す
+  }
+  revealFragment(fragment);
+}
+
+/** デコード済みの見出し名（または HTML の id）の位置へスクロールする。 */
+function revealFragment(fragment: string): void {
+  // 見出しを先に探し、無ければ本文に直接書かれた HTML の id / name を探す。
+  // 本文の中に限るのは、プレビューの枠（id="content" など）に飛ばないようにするため
+  const heading = findHeading(currentToc, fragment);
+  const id = CSS.escape(heading ? heading.slug : fragment);
+  const target = content.querySelector(`.doc [id="${id}"], .doc a[name="${id}"]`);
+  target?.scrollIntoView({ block: 'start' });
+}
+
+/**
+ * リンクにポインタを乗せたら、行き先のパスをリンクの直下に出す。
+ * 文章の上をポインタが通り過ぎるたびに出ないよう、少し止まってから出す。
+ * パスの解決とファイルの有無は拡張機能側で調べる（WebView からはファイルを見られないため）。
+ */
+const LINK_TIP_DELAY_MS = 300;
+let hoveredLink: HTMLAnchorElement | null = null;
+let hoveredLinkPointerY = 0;
+let linkTipTimer: number | undefined;
+/** 古い問い合わせの返事で上書きしないよう、問い合わせごとに番号を振る */
+let linkTipRequestId = 0;
+
+function hideLinkTip(): void {
+  if (linkTipTimer !== undefined) {
+    clearTimeout(linkTipTimer);
+    linkTipTimer = undefined;
+  }
+  hoveredLink = null;
+  linkTipRequestId++;
+  linkTip.hidden = true;
+}
+
+function showLinkTip(id: number, label: string, problem: string | null): void {
+  if (id !== linkTipRequestId || !hoveredLink) {
+    return;
+  }
+  linkTip.textContent = '';
+  const pathLine = document.createElement('div');
+  pathLine.className = 'link-tip-path';
+  pathLine.textContent = label;
+  linkTip.appendChild(pathLine);
+  if (problem) {
+    const problemLine = document.createElement('div');
+    problemLine.className = 'link-tip-problem';
+    problemLine.textContent = `⚠ ${problem}`;
+    linkTip.appendChild(problemLine);
+  }
+  linkTip.hidden = false;
+  positionLinkTip(hoveredLink, hoveredLinkPointerY);
+}
+
+/**
+ * リンクの行の直下に出し、下が足りないときだけ上へ返す。
+ * 折り返したリンクは、ポインタが乗っている行を基準にする。
+ */
+function positionLinkTip(anchor: HTMLElement, pointerY: number): void {
+  const rects = Array.from(anchor.getClientRects());
+  const rect =
+    rects.find((candidate) => pointerY >= candidate.top && pointerY <= candidate.bottom) ??
+    rects[0] ??
+    anchor.getBoundingClientRect();
+  const width = linkTip.offsetWidth;
+  const height = linkTip.offsetHeight;
+  const gap = 4;
+
+  const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - width - 8));
+  let top = rect.bottom + gap;
+  if (top + height > window.innerHeight - 8) {
+    top = Math.max(8, rect.top - height - gap);
+  }
+  linkTip.style.left = `${left}px`;
+  linkTip.style.top = `${top}px`;
+}
+
+content.addEventListener('mouseover', (event) => {
+  const anchor = (event.target as Element | null)?.closest?.('.doc a[href]') ?? null;
+  if (anchor === hoveredLink) {
+    return;
+  }
+  hideLinkTip();
+  if (!(anchor instanceof HTMLAnchorElement) || pendingMoveId !== null || draggingMemoIds.length > 0) {
+    return;
+  }
+  const href = anchor.getAttribute('href') ?? '';
+  hoveredLink = anchor;
+  hoveredLinkPointerY = event.clientY;
+  const id = linkTipRequestId;
+  linkTipTimer = window.setTimeout(() => {
+    linkTipTimer = undefined;
+    vscode.postMessage({ type: 'describeLink', id, href });
+  }, LINK_TIP_DELAY_MS);
+});
+
+// 右クリックメニューと重ならないよう、行き先の表示を消す。
+// preventDefault すると VS Code のメニューが出なくなるので、消すだけにする
+content.addEventListener('contextmenu', hideLinkTip);
+
+content.addEventListener('mouseout', (event) => {
+  if (!hoveredLink) {
+    return;
+  }
+  // リンクの中の <code> などへ移っただけなら出したままにする
+  const next = event.relatedTarget as Node | null;
+  if (next && hoveredLink.contains(next)) {
+    return;
+  }
+  hideLinkTip();
+});
 
 function clearDrag(): void {
   draggingMemoIds = [];
@@ -778,6 +921,7 @@ function highlightBlock(block: HTMLElement | null): void {
 
 content.addEventListener('scroll', () => {
   highlightActiveToc();
+  hideLinkTip();
   if (openPopoverLine !== null) {
     closePopover();
   }
@@ -888,6 +1032,7 @@ content.addEventListener('mousemove', (event) => {
 // プレビュー領域の外へ出たときだけ引っ込める
 content.addEventListener('mouseleave', () => {
   addButton.hidden = true;
+  hideLinkTip();
 });
 
 content.addEventListener('click', (event) => {
@@ -900,8 +1045,9 @@ content.addEventListener('click', (event) => {
     return;
   }
   event.preventDefault();
+  hideLinkTip();
   if (href.startsWith('#')) {
-    document.getElementById(decodeURIComponent(href.slice(1)))?.scrollIntoView({ block: 'start' });
+    scrollToFragment(href.slice(1));
     return;
   }
   vscode.postMessage({ type: 'openLink', href });
@@ -1002,7 +1148,15 @@ window.addEventListener('message', (event: MessageEvent) => {
       content.scrollTop = offsetForLine(message.line);
       break;
     case 'documentUri':
-      patchState({ uri: message.uri });
+      patchState({ uri: message.uri, keepAlive: message.keepAlive === true });
+      // どのプレビューで右クリックされたかを、メニューのコマンドに伝える
+      document.body.dataset.vscodeContext = JSON.stringify({ previewId: message.previewId });
+      break;
+    case 'revealFragment':
+      revealFragment(message.fragment);
+      break;
+    case 'linkInfo':
+      showLinkTip(message.id, message.label, message.problem ?? null);
       break;
   }
 });
